@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steal a Brainrot</title>
+<style>
+  :*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080b18;font-family:Arial,sans-serif;color:#fff}#game{position:fixed;inset:0;background:linear-gradient(#86d8ff,#c9efff)}canvas{display:block}.hud{position:fixed;top:16px;left:16px;padding:12px 16px;border-radius:14px;background:#11162bd9;border:2px solid #fff4;font-weight:900;text-shadow:0 2px #000}.hud b{color:#ffe55c}.prompt{position:fixed;left:50%;bottom:35px;transform:translateX(-50%);padding:12px 18px;border-radius:12px;background:#161d35e8;border:2px solid #fff5;font-weight:bold;display:none}.cross{position:fixed;left:50%;top:50%;width:16px;height:16px;transform:translate(-50%,-50%)}.cross:before,.cross:after{content:"";position:absolute;background:#fff9}.cross:before{width:16px;height:2px;top:7px}.cross:after{width:2px;height:16px;left:7px}.home{position:fixed;right:16px;top:16px;padding:10px 14px;border-radius:12px;background:#11162bba;font-weight:bold}.start{position:fixed;inset:0;z-index:5;display:grid;place-items:center;background:#070a16cc}.card{text-align:center;width:min(500px,calc(100% - 40px));padding:28px;border:3px solid #6fe3ff;border-radius:24px;background:#171b35;box-shadow:0 20px 80px #000}.card h1{margin:0 0 8px;font-size:44px}.card p{color:#ccd4ff}button{border:0;border-radius:12px;padding:13px 20px;background:#ffca3a;color:#171b35;font-weight:900;font-size:18px;cursor:pointer}.keys{font-size:13px;color:#cbd1ff;margin-top:16px}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div class="hud">Cash: <b id="cash">0</b> &nbsp; | &nbsp; Steals: <b id="steals">0</b><br><span id="status">Find a brainrot!</span></div>
+<div class="home">BASE</div>
+<div class="cross"></div>
+<div id="prompt" class="prompt">Press E to steal</div>
+<div id="start" class="start"><div class="card"><h1>Steal a Brainrot</h1><p>Grab brainrots and return to your base. Avoid the guardians and don't get caught!</p><button id="play">PLAY</button><div class="keys">WASD / ARROWS — Move &nbsp;•&nbsp; Mouse — Look &nbsp;•&nbsp; E — Steal &amp; deliver</div></div></div>
+<script>
+(()=>{const G=document.getElementById('game'),cashEl=document.getElementById('cash'),stealsEl=document.getElementById('steals'),statusEl=document.getElementById('status'),promptEl=document.getElementById('prompt');
+const canvas=document.createElement('canvas'),c=canvas.getContext('2d');G.appendChild(canvas);function resize(){canvas.width=innerWidth;canvas.height=innerHeight}addEventListener('resize',resize);resize();
+let keys={},mouseX=0,yaw=0,pitch=0,started=false,cash=0,steals=0,holding=null,catchTimer=0;
+const player={x:0,z:-12,r:0.5};const base={x:0,z:-21,r:4};
+const items=[{x:-7,z:2,n:'Tungster',v:80,c:'#ff7b00'},{x:7,z:3,n:'Ballerino',v:130,c:'#5cdbff'},{x:-10,z:14,n:'Cappuccino',v:220,c:'#b58cff'},{x:10,z:16,n:'Spaghettini',v:350,c:'#ff62a1'}].map(o=>({...o,got:false}));
+const guards=[{x:-12,z:7,a:0,t:2.2},{x:12,z:-5,a:2,t:3.1},{x:0,z:18,a:4,t:2.7}];
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key.toLowerCase()==='e')act()});addEventListener('keyup',e=>keys[e.key.toLowerToLowerCase()]=false);
+// Pointer look
+canvas.addEventListener('click',()=>{if(started)canvas.requestPointerLock()});addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.003;pitch=Math.max(-1.2,Math.min(1.2,pitch-e.movementY*.003))}});
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true;canvas.requestPointerLock()};
+function dist(a,b){return Math.hypot(a.x-b.x,a.z-b.z)}
+function act(){if(!started)return;if(holding){if(dist(player,base)<4.5){cash+=holding.v;steals++;cashEl.textContent=cash;stealsEl.textContent=steals;statusEl.textContent='Delivered '+holding.n+'!';holding=null;if(cash>=1000)statusEl.textContent='Legendary base! Keep going!'}return}for(const i of items){if(!i.got&&dist(player,i)<2.2){i.got=true;holding=i;statusEl.textContent='Carrying '+i.n+' — return to base!';return}}}
+function update(dt){if(!started)return;let sx=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),sz=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0);let sp=(catchTimer>0?.03:.12)*(holding?1:1);let dx=sx*Math.cos(yaw)-sz*Math.sin(yaw),dz=sx*Math.sin(yaw)+sz*Math.cos(yaw);let nl=Math.hypot(dx,dz)||1;player.x+=dx/nl*sp*(Math.hypot(sx,sz)?1:0);player.z+=dz/nl*sp*(Math.hypot(sx,sz)?1:0);player.x=Math.max(-22,Math.min(22,player.x));player.z=Math.max(-24,Math.min(24,player.z));for(const g of guards){g.a+=dt/g.t;g.x=Math.cos(g.a)* (g.t>3?10:13);g.z=4+Math.sin(g.a*.7)*9;if(dist(player,g)<1.4){catchTimer=2;if(holding){holding.got=false;holding=null}statusEl.textContent='Caught! You lost the steal.'}}catchTimer=Math.max(0,catchTimer-dt);promptEl.style.display=(!holding&&items.some(i=>!i.got&&dist(player,i)<2.2))||(holding&&dist(player,base)<4.5)?'block':'none';promptEl.textContent=holding?'Press E to deliver':'Press E to steal'}
+function project(x,y,z){let dx=x-player.x,dz=z-player.z;let rx=dx*Math.cos(yaw)-dz*Math.sin(yaw),rz=dx*Math.sin(yaw)+dz*Math.cos(yaw);if(rz<.2)return null;let f=Math.min(canvas.width,canvas.height)*.9;return{x:canvas.width/2+rx/rz*f,y:canvas.height/2+(0-y)/rz*f+pitch*220,h:f/rz}}
+function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+function polygon(pts,color){c.fillStyle=color;c.beginPath();c.moveTo(pts[0][0],pts[0][1]);for(let i=1;i<pts.length;i++)c.lineTo(pts[i][0],pts[i][1]);c.closePath();c.fill()}
+function draw(){c.clearRect(0,0,canvas.width,canvas.height);let sk=c.createLinearGradient(0,0,0,canvas.height);sk.addColorStop(0,'#78cdf7');sk.addColorStop(.58,'#d8f5ff');sk.addColorStop(.581,'#70a64d');sk.addColorStop(1,'#397239');c.fillStyle=sk;c.fillRect(0,0,canvas.width,canvas.height);c.fillStyle='#79ad56';c.fillRect(0,canvas.height*.58,canvas.width,canvas.height*.42);
+// floor grid
+for(let z=-24;z<25;z+=2){let a=project(-24,0,z),b=project(24,0,z);if(a&&b){c.strokeStyle='#ffffff20';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}}for(let x=-24;x<25;x+=2){let a=project(x,0,-24),b=project(x,0,24);if(a&&b){c.strokeStyle='#ffffff18';c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}}
+// base
+let bp=project(base.x,0,base.z);if(bp&&bp.h>5){rect(bp.x-bp.h*1.8,bp.y-bp.h*2.2,bp.h*3.6,bp.h*.8,'#1e3e78');rect(bp.x-bp.h*1.5,bp.y-bp.h*1.5,bp.h*3,bp.h*1.5,'#315c9b');rect(bp.x-bp.h*.7,bp.y-bp.h*1.1,bp.h*1.4,bp.h*1.1,'#baff86')}
+let objs=[];for(const i of items)if(!i.got)objs.push({d:dist(player,i),x:i.x,z:i.z,type:'item',o:i});for(const g of guards)objs.push({d:dist(player,g),x:g.x,z:g.z,type:'guard',o:g});objs.sort((a,b)=>b.d-a.d);for(const o of objs){let p=project(o.x,0,o.z);if(!p)continue;if(o.type==='item'){let s=p.h*.8;rect(p.x-s/2,p.y-s,p.h*.8,p.h*.8,o.o.c);rect(p.x-s*.2,p.y-s*1.35,s*.4,s*.35,'#fff8');}else{let s=p.h*.9;rect(p.x-s/2,p.y-s*1.7,s,s*1.7,'#ea4b4b');rect(p.x-s*.35,p.y-s*2.15,s*.7,s*.5,'#ffd19b');rect(p.x-s*.45,p.y-s*2.05,s*.9,s*.18,'#27324a')}}
+if(holding){let i=holding,p=project(player.x,0,player.z);rect(canvas.width/2+34,canvas.height*.72,18,18,i.c);c.fillStyle='#fff';c.font='bold 16px Arial';c.fillText(i.n,canvas.width/2+58,canvas.height*.72+15)} }
+let last=performance.now();function loop(t){let dt=Math.min(.05,(t-last)/1000);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
